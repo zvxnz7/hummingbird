@@ -153,14 +153,25 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
                 if keyIndex == keys.count - 1 {
                     array.values.append(.leaf(value))
                 } else {
-                    // currently don't support arrays and maps inside arrays
+                    // Unindexed arrays can't select an element for a nested value.
                     throw URLEncodedFormError(code: .notSupported, value: currentKey)
                 }
             case (.array(let array), .arrayWithIndices(let index)):
-                guard keyIndex == keys.count - 1, array.values.count == index else {
+                guard index >= 0, index <= array.values.count else {
                     throw URLEncodedFormError(code: .invalidArrayIndex, value: "\(currentKey)[\(index)]")
                 }
-                array.values.append(.leaf(value))
+                if keyIndex == keys.count - 1 {
+                    guard array.values.count == index else {
+                        throw URLEncodedFormError(code: .invalidArrayIndex, value: "\(currentKey)[\(index)]")
+                    }
+                    array.values.append(.leaf(value))
+                } else if index == array.values.count {
+                    let node = createNode(from: keys[keyIndex + 1])
+                    array.values.append(node)
+                    currentNode = node
+                } else {
+                    currentNode = array.values[index]
+                }
             case (_, .arrayWithIndices), (_, .array):
                 throw URLEncodedFormError(code: .addingToInvalidType, value: currentKey)
             case (_, .map):
@@ -177,8 +188,13 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
         case .leaf(let string):
             return string.map { "\(prefix)=\($0.percentEncoded)" } ?? ""
         case .array(let array):
-            return array.values.map {
-                $0.encode("\(prefix)[]")
+            let isIndexed = array.values.contains { value in
+                if case .map = value { return true }
+                return false
+            }
+            return array.values.enumerated().map { index, value in
+                let key = isIndexed ? "\(prefix)[\(index)]" : "\(prefix)[]"
+                return value.encode(key)
             }.joined(separator: "&")
         case .map(let map):
             if prefix.count == 0 {
