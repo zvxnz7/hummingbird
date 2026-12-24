@@ -190,6 +190,32 @@ extension URLEncodedFormTests {
             self.testForm(test, query: "a[]=9&a[]=8&a[]=7&a[]=6")
         }
 
+        @Test func testArrayOfStructsDecode() throws {
+            struct Person: Decodable, Equatable {
+                let name: String
+                let age: Int
+                let nickname: String?
+                let tags: [String]
+            }
+            struct People: Decodable, Equatable {
+                let p: [Person]
+            }
+
+            let expected = People(
+                p: [
+                    Person(name: "John", age: 23, nickname: nil, tags: ["admin", "swift"]),
+                    Person(name: "Jane", age: 67, nickname: "JJ", tags: ["dev"]),
+                ]
+            )
+            let query = """
+                p[0][name]=John&p[0][age]=23&p[0][tags][]=admin\
+                &p[0][tags][]=swift&p[1][name]=Jane&p[1][age]=67\
+                &p[1][nickname]=JJ&p[1][tags][]=dev
+                """
+
+            #expect(try URLEncodedFormDecoder().decode(People.self, from: query) == expected)
+        }
+
         @Test func testDictionaryDecode() {
             struct Test: Codable, Equatable {
                 let a: [String: Int]
