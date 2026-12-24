@@ -154,6 +154,33 @@ extension URLEncodedFormTests {
             self.testForm(test, query: "a[]=9&a[]=8&a[]=7&a[]=6")
         }
 
+        @Test func testArrayOfStructsEncode() {
+            struct Person: Codable {
+                let name: String
+                let age: Int
+                let nickname: String?
+                let tags: [String]
+            }
+            struct People: Codable {
+                let p: [Person]
+            }
+
+            let people = People(
+                p: [
+                    Person(name: "John", age: 23, nickname: nil, tags: ["admin", "swift"]),
+                    Person(name: "Jane", age: 67, nickname: "JJ", tags: ["dev"]),
+                ]
+            )
+            self.testForm(
+                people,
+                query: """
+                    p[0][name]=John&p[0][age]=23&p[0][tags][]=admin\
+                    &p[0][tags][]=swift&p[1][name]=Jane&p[1][age]=67\
+                    &p[1][nickname]=JJ&p[1][tags][]=dev
+                    """
+            )
+        }
+
         @Test func testDictionaryEncode() {
             struct Test: Codable {
                 let a: [String: Int]
